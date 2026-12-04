@@ -1,0 +1,44 @@
+name: render
+run-name: ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Unique job id from n8n
+        required: true
+        type: string
+      job_file_id:
+        description: Google Drive id of the job JSON
+        required: true
+        type: string
+      folder_id:
+        description: Google Drive folder for the result
+        required: true
+        type: string
+
+concurrency:
+  group: render-${{ inputs.job_id }}
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation fonts-noto-core
+          if [ -d fonts ]; then mkdir -p ~/.fonts && cp -r fonts/* ~/.fonts/ && fc-cache -f; fi
+
+      - name: Render and upload to Google Drive
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+          JOB_FILE_ID: ${{ inputs.job_file_id }}
+          FOLDER_ID: ${{ inputs.folder_id }}
+        run: python3 scripts/gh_render.py
